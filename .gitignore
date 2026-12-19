@@ -1,0 +1,4 @@
+/build/
+/python/__pycache__/
+/python/HierarchyBuilder.dll
+/python/libHierarchyBuilder.so
