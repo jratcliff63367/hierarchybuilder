@@ -101,6 +101,69 @@ clears the previous results. Call `build()` again to include the new inputs.
 Use `reset()` to discard all inputs and results, and `release()` to destroy
 the builder.
 
+## Windows x64 DLL and Python
+
+Run these commands in the repository directory with the Visual Studio C++
+desktop tools and 64-bit Python installed.
+
+```bat
+build_dll.bat
+python python\example.py
+python python\test_hierarchybuilder.py
+```
+
+The batch file locates the x64 compiler using Visual Studio's vswhere utility.
+You can also run it in an x64 Native Tools Command Prompt. It builds with
+`/MT` and places the DLL beside the wrapper. The native build needs no Python
+headers or libraries. The existing XPJ project and C++ sample are independent
+of the DLL.
+
+For distribution, copy `python/HierarchyBuilder.dll` and
+`python/hierarchybuilder.py` together into your Python script directory.
+The wrapper uses the standard library's ctypes module and loads the binary
+by absolute path relative to the wrapper.
+
+```python
+from hierarchybuilder import HierarchyBuilder
+
+with HierarchyBuilder() as hb:
+    for name in ("base", "arm", "tool"):
+        hb.add_rigid_body(name)
+    hb.add_joint("shoulder", "base", "arm")
+    hb.add_joint("wrist", "arm", "tool")
+    result = hb.build()
+
+for tree in result.hierarchies:
+    print(tree.root)
+    for joint in tree.joints:
+        print(joint.name, joint.parent, joint.child, joint.is_loop)
+print(result.disconnected)
+```
+
+Python names are strings encoded as UTF-8. The add methods return False for
+duplicates or unknown endpoints. Embedded nulls raise ValueError. Each build
+returns an independent snapshot, including loop joints, in depth-first order.
+Use reset() to reuse a builder and close() when finished outside a with block.
+Use only one thread at a time per builder.
+
+### C interface
+
+Include [HierarchyBuilderDLL.h](HierarchyBuilderDLL.h) and link against
+`build/HierarchyBuilder.lib` on Windows. The C functions use opaque handles
+and fixed-width integers. Always release the builder with hb_release().
+Never free a returned string or link. They are borrowed until the next
+successful edit, rebuild, reset or release. The add and build calls return
+1 for success, 0 for rejected arguments and -1 for an internal failure.
+After -1 reset or release the builder. The Python wrapper closes it and raises
+RuntimeError. A successful build with no trees returns a count of zero.
+
+For Linux testing with GCC, run
+
+```sh
+g++ -std=c++11 -O2 -fPIC -shared HierarchyBuilder.cpp HierarchyBuilderDLL.cpp -o python/libHierarchyBuilder.so
+python3 python/test_hierarchybuilder.py
+```
+
 ## License
 
 Written by John W. Ratcliff. Released under the MIT license as stated in
